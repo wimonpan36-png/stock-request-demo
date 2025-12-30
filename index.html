@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stock Request Demo</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:24px;background:#f8fafc}
+    .card{max-width:1100px;margin:auto;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}
+    h2{margin:0 0 6px 0}
+    .muted{color:#6b7280;font-size:12px}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:14px}
+    label{display:block;font-size:12px;color:#374151;margin-bottom:6px}
+    input,select,button{font:inherit;padding:10px;border:1px solid #d1d5db;border-radius:10px}
+    button{cursor:pointer;border:none}
+    .btn{padding:10px 14px}
+    .btn-primary{background:#111827;color:#fff}
+    .btn-ghost{background:#f3f4f6}
+    table{width:100%;border-collapse:collapse;margin-top:14px}
+    th,td{border-bottom:1px solid #eef2f7;padding:10px;vertical-align:middle}
+    th{font-size:12px;color:#6b7280;text-align:left}
+    .num{text-align:right}
+    .w100{width:100px}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid}
+    .need{background:#fffbeb;color:#92400e;border-color:#fde68a}
+    .ok{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}
+    .footer{margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .toast{display:none;margin-top:12px;padding:10px;border-radius:10px;border:1px solid}
+    .toast.success{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+    .toast.error{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Stock Request (Demo)</h2>
+    <div class="muted">Suggest = max(0, Max - Onhand) และ Request ตั้งต้น = Suggest</div>
+
+    <div class="row">
+      <div>
+        <label>สาขา</label>
+        <select id="branch">
+          <option value="BKK-01">BKK-01 (กรุงเทพฯ)</option>
+          <option value="CNX-02">CNX-02 (เชียงใหม่)</option>
+          <option value="HKT-03">HKT-03 (ภูเก็ต)</option>
+        </select>
+      </div>
+
+      <div>
+        <label>วันที่รอบขอ</label>
+        <input id="reqDate" type="date">
+      </div>
+
+      <div style="flex:1;min-width:240px">
+        <label>หมายเหตุ</label>
+        <input id="headerNote" placeholder="เช่น งานติดตั้งสัปดาห์นี้">
+      </div>
+
+      <button class="btn btn-ghost" id="resetBtn">Reset</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>SKU</th>
+          <th>สินค้า</th>
+          <th class="num">Max</th>
+          <th class="num">Onhand</th>
+          <th class="num">Suggest</th>
+          <th class="num">Request</th>
+          <th>สถานะ</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+
+    <div class="footer">
+      <button class="btn btn-primary" id="submitBtn">ส่งคำขอ</button>
+      <div class="muted" id="summary"></div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script>
+    const items = [
+      { sku:"ALU-001", name:"Aluminium Profile A", max:50, onhand:22, request:null },
+      { sku:"GLS-010", name:"Insulated Glass 6+12+6", max:30, onhand:31, request:null },
+      { sku:"ACC-120", name:"Handle Set Premium", max:20, onhand:4,  request:null },
+      { sku:"SEAL-005", name:"Rubber Seal", max:200, onhand:120, request:null }
+    ];
+
+    const el = (id) => document.getElementById(id);
+
+    function suggest(max, onhand){
+      return Math.max(0, Number(max) - Number(onhand));
+    }
+
+    function toast(type, msg){
+      const t = el("toast");
+      t.className = "toast " + type;
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(()=> t.style.display="none", 2500);
+    }
+
+    function render(){
+      const tbody = el("tbody");
+      tbody.innerHTML = "";
+
+      let totalS = 0, totalR = 0, need = 0;
+
+      items.forEach((it, i) => {
+        const s = suggest(it.max, it.onhand);
+        totalS += s;
+        if (s > 0) need++;
+
+        if (it.request === null) it.request = s;
+        totalR += Number(it.request || 0);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><b>${it.sku}</b></td>
+          <td>${it.name}</td>
+          <td class="num">${it.max}</td>
+          <td class="num"><input class="w100" type="number" min="0" value="${it.onhand}" data-i="${i}" data-f="onhand" style="text-align:right"></td>
+          <td class="num"><b>${s}</b></td>
+          <td class="num"><input class="w100" type="number" min="0" value="${it.request}" data-i="${i}" data-f="request" style="text-align:right"></td>
+          <td>${s>0 ? `<span class="pill need">ควรเติม</span>` : `<span class="pill ok">พอใช้</span>`}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      el("summary").textContent = `ควรเติม ${need} SKU | รวม Suggest ${totalS} | รวม Request ${totalR}`;
+    }
+
+    document.addEventListener("input", (e) => {
+      const i = e.target?.dataset?.i;
+      const f = e.target?.dataset?.f;
+      if (i === undefined || !f) return;
+
+      const idx = Number(i);
+      const val = Number(e.target.value);
+      if (Number.isNaN(val) || val < 0) return;
+
+      items[idx][f] = val;
+
+      // ถ้าเปลี่ยน Onhand → ให้ Request วิ่งตาม Suggest (ใช้ง่ายสุด)
+      if (f === "onhand") {
+        items[idx].request = suggest(items[idx].max, items[idx].onhand);
+      }
+
+      render();
+    });
+
+    el("submitBtn").addEventListener("click", () => {
+      const date = el("reqDate").value;
+      if (!date) return toast("error", "กรุณาเลือกวันที่รอบขอ");
+
+      const payload = {
+        branch: el("branch").value,
+        date,
+        note: el("headerNote").value || "",
+        lines: items.map(it => ({
+          sku: it.sku,
+          max: it.max,
+          onhand: it.onhand,
+          suggest: suggest(it.max, it.onhand),
+          request: Number(it.request || 0)
+        }))
+      };
+
+      console.log("SUBMIT:", payload);
+      toast("success", "ส่งคำขอแล้ว (เดโม่: ดูข้อมูลใน Console)");
+    });
+
+    el("resetBtn").addEventListener("click", () => {
+      items.splice(0, items.length,
+        { sku:"ALU-001", name:"Aluminium Profile A", max:50, onhand:22, request:null },
+        { sku:"GLS-010", name:"Insulated Glass 6+12+6", max:30, onhand:31, request:null },
+        { sku:"ACC-120", name:"Handle Set Premium", max:20, onhand:4,  request:null },
+        { sku:"SEAL-005", name:"Rubber Seal", max:200, onhand:120, request:null }
+      );
+      el("headerNote").value = "";
+      render();
+      toast("success", "รีเซ็ตแล้ว");
+    });
+
+    // ตั้งวันเป็นวันนี้อัตโนมัติ
+    const d = new Date();
+    el("reqDate").value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+
+    render();
+  </script>
+</body>
+</html>
